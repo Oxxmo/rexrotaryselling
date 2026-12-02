@@ -1,5 +1,5 @@
 /* Rex Seller — service worker (mode hors-ligne) */
-const CACHE = "rexseller-v44";
+const CACHE = "rexseller-v45";
 const ASSETS = [
   "./",
   "./index.html",
@@ -22,7 +22,9 @@ const ASSETS = [
   "./js/commando-vote.js",
   "./js/commando-notifs.js",
   "./js/fdr.js",
+  "./js/parc.js",
   "./css/fdr.css",
+  "./css/parc.css",
   "./css/commando.css",
   "./js/supa.js",
   "./manifest.webmanifest",

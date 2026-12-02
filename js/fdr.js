@@ -635,6 +635,7 @@
   async function ouvrir(id) {
     // Une seule vue plein écran à la fois : on referme le Rex Commando.
     if (window.RexCommando && document.body.classList.contains("cmd-mode")) window.RexCommando.close();
+    if (window.RexParc && document.body.classList.contains("parc-mode")) window.RexParc.fermer();
     document.body.classList.add("fdr-mode");
     $("#fdrView").hidden = false;
     window.scrollTo({ top: 0 });
