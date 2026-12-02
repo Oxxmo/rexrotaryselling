@@ -89,6 +89,36 @@ des listes.
 - Tests : [`supabase/tests/`](supabase/tests/) (SQL) et `supabase/functions/_shared/validation_test.ts` (Deno)
 - Fonctions serveur et secrets : [`supabase/functions/README.md`](supabase/functions/README.md)
 
+## Parc & rotations (agence de Poitiers)
+
+Bouton **🔄 Parc & rotations**, visible par l'équipe de Poitiers (mêmes droits que la feuille
+de route, appliqués par les policies RLS). Il compile le parc installé chez les clients
+(contrats, loyers, équipements) et en tire un planning sur douze mois des rotations possibles.
+
+- **Planning** : « Tournable dès maintenant », puis un mois par section, avec le potentiel HT ;
+  les fins de durée de la période sont signalées à part comme renouvellements.
+- **Parc** : contrats et équipements par client, recherche et filtre par famille.
+- **Équipe** (responsable) : totaux par commercial et par mois, total agence, réaffectation
+  d'un client ou d'un portefeuille entier.
+- Statut de suivi et note modifiables sur chaque contrat.
+
+Règles de calcul (fonction `parc_calcul`, vue `parc_contrats_v`, recalculées chaque jour) :
+contrat tournable dès 7 trimestres réalisés (début + 21 mois), rotation normale à 8 ;
+potentiel = loyer machine trimestriel ÷ 0,058 − VR, avec VR = loyer × (durée en trimestres −
+max(8, trimestres réalisés)). Le loyer SAV est affiché mais n'entre pas dans le potentiel.
+
+**Import des exports** (rejouable ; les fichiers ne vont jamais dans le dépôt, qui est public) :
+
+1. dans l'éditeur SQL de Supabase : `select public.parc_import_jeton();` (jeton à usage
+   unique, valable 15 minutes) ;
+2. `python3 tools/parc_import.py MACHINES.xlsx LOYERS.xlsx --jeton <jeton>`
+   (sans `--jeton` : contrôle des totaux seul, rien n'est envoyé).
+
+Mise à jour sur clé stable (n° de contrat, n° de série) ; une ligne disparue de l'export est
+archivée, jamais supprimée ; statut, note et réaffectations manuelles sont conservés. La
+correspondance code vendeur → commercial est dans la table `parc_codes_rep`.
+Tests : `supabase/tests/parc.sql`.
+
 ## Mise en place de la base (à faire une seule fois)
 
 1. **Créer le projet Supabase** (région Europe) — noter l'*URL du projet* et la
@@ -157,7 +187,8 @@ js/data.js               Structure du livret + critères de l'affaire
 js/app.js                Logique (saisie, sauvegarde en base, synthèses)
 supabase/schema.sql      Schéma de la base + règles de visibilité hiérarchique
 supabase/functions/      Edge Functions : manage-users, commando-import, commando-veille
-supabase/migrations/     Migrations Rex Commando (commando_*) et Feuille de route (fdr_*)
+supabase/migrations/     Migrations Rex Commando (commando_*), Feuille de route (fdr_*) et Parc & rotations (parc_*)
+tools/parc_import.py     Import des exports du parc (machines, loyers) dans Supabase
 supabase/tests/          Tests SQL (accès, moteur de couleurs, droits de la feuille de route)
 manifest.webmanifest     Manifeste PWA (installation)
 sw.js                    Service worker (cache de l'app ; données toujours en ligne)

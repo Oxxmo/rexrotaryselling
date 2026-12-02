@@ -67,7 +67,7 @@ def lire(machines, loyers):
     for groupe, g in m[~m["groupe"].isin(connus)].groupby("groupe"):
         p = g.iloc[0]
         contrats.append(dict(cle=groupe, groupe=groupe, numero_contrat=None, code_rep=p["rep"],
-                             client_code=p["code"], client_nom=texte(p["Raison Sociale"]) or "Client non renseigné",
+                             client_code=texte(p["code"]), client_nom=texte(p["Raison Sociale"]) or "Client non renseigné",
                              date_debut=str(p["debut"]), duree_estimee=True,
                              duree_mois=60 if (g["Famille"] == TELEPHONIE).all() else 63,
                              loyer_machine=None, loyer_sav=None))
@@ -99,7 +99,7 @@ def main():
     if not o.jeton:
         print("Contrôle seul : rien n'a été envoyé (ajoutez --jeton pour importer).")
         return
-    corps = json.dumps({"_jeton": o.jeton, "_contrats": contrats, "_equipements": equipements}).encode()
+    corps = json.dumps({"_jeton": o.jeton, "_contrats": contrats, "_equipements": equipements}, allow_nan=False).encode()
     req = urllib.request.Request(URL, data=corps, method="POST", headers={
         "Content-Type": "application/json", "apikey": CLE_PUBLIQUE, "Authorization": f"Bearer {CLE_PUBLIQUE}"})
     try:
