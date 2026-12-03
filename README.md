@@ -115,8 +115,12 @@ max(8, trimestres réalisés)). Le loyer SAV est affiché mais n'entre pas dans 
    (sans `--jeton` : contrôle des totaux seul, rien n'est envoyé).
 
 Mise à jour sur clé stable (n° de contrat, n° de série) ; une ligne disparue de l'export est
-archivée, jamais supprimée ; statut, note et réaffectations manuelles sont conservés. La
-correspondance code vendeur → commercial est dans la table `parc_codes_rep`.
+archivée, jamais supprimée ; statut, note et réaffectations manuelles sont conservés.
+
+Le commercial d'un client vient du **découpage des secteurs** : code postal du client →
+commercial (table `parc_secteurs`, vide = secteur libre). À défaut de code postal connu du
+découpage, ou pour un code vendeur marqué `hors_decoupage`, c'est la correspondance code
+vendeur → commercial de `parc_codes_rep` qui s'applique.
 Tests : `supabase/tests/parc.sql`.
 
 ## Mise en place de la base (à faire une seule fois)

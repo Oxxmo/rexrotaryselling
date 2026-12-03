@@ -9,6 +9,8 @@ Ils ne doivent JAMAIS être posés dans le dépôt : il est public.
 Le jeton se crée dans l'éditeur SQL de Supabase : select public.parc_import_jeton();
 
 Règles :
+  * le commercial est déduit en base du code postal du client (table parc_secteurs),
+    à défaut du code vendeur ;
   * loyers trimestriels, pris tels quels ; « - » = loyer non communiqué ;
   * une machine rejoint le contrat du même client démarré le même jour ;
   * les machines sans contrat connu forment un contrat sans loyer par client
@@ -52,6 +54,7 @@ def lire(machines, loyers):
     m["groupe"] = [f"{k}|{d}" if k else f"SC{r}|{d}" for k, d, r in zip(m["code"], m["debut"], m["rep"])]
     rep = m[m["code"].notna()].groupby("code")["rep"].first().to_dict()
     nom = m[m["code"].notna()].groupby("code")["Raison Sociale"].first().to_dict()
+    cp = {k: texte(v) for k, v in m[m["code"].notna()].groupby("code")["CP Client"].first().items()}
 
     contrats = []
     for _, r in c.iterrows():
@@ -60,14 +63,14 @@ def lire(machines, loyers):
             sys.exit(f"Client {code} présent dans les loyers mais absent des machines : commercial inconnu.")
         debut = r["Debut"].date()
         contrats.append(dict(cle=texte(r["CMD"]), groupe=f"{code}|{debut}", numero_contrat=texte(r["CMD"]),
-                             code_rep=rep[code], client_code=code, client_nom=texte(nom[code]),
+                             code_rep=rep[code], client_code=code, client_nom=texte(nom[code]), client_cp=cp.get(code),
                              date_debut=str(debut), duree_mois=int(r["Durée"]), duree_estimee=False,
                              loyer_machine=nombre(r["Loyer Machine"]), loyer_sav=nombre(r["Loyer SAV"])))
     connus = {x["groupe"] for x in contrats}
     for groupe, g in m[~m["groupe"].isin(connus)].groupby("groupe"):
         p = g.iloc[0]
         contrats.append(dict(cle=groupe, groupe=groupe, numero_contrat=None, code_rep=p["rep"],
-                             client_code=texte(p["code"]), client_nom=texte(p["Raison Sociale"]) or "Client non renseigné",
+                             client_code=texte(p["code"]), client_cp=texte(p["CP Client"]), client_nom=texte(p["Raison Sociale"]) or "Client non renseigné",
                              date_debut=str(p["debut"]), duree_estimee=True,
                              duree_mois=60 if (g["Famille"] == TELEPHONIE).all() else 63,
                              loyer_machine=None, loyer_sav=None))
