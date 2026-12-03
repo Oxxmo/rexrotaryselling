@@ -97,6 +97,10 @@ begin
   -- Statut et note modifiables sur sa ligne…
   update public.parc_contrats set statut = 'rdv_pris', note = 'test' where cle = 'TEST-SARAH';
   assert (select statut from public.parc_contrats where cle = 'TEST-SARAH') = 'rdv_pris', 'Sarah modifie son statut';
+  -- La coche « Résilié » suit les mêmes droits et se lit dans la vue.
+  update public.parc_contrats set resilie = true where cle = 'TEST-SARAH';
+  assert (select resilie from public.parc_contrats_v where cle = 'TEST-SARAH'), 'Sarah coche Résilié';
+  update public.parc_contrats set resilie = false where cle = 'TEST-SARAH';
   -- … pas sur celle d'un autre (ligne invisible : aucune ligne touchée).
   update public.parc_contrats set statut = 'tourne' where cle = 'TEST-TEO';
   get diagnostics n = row_count;

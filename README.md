@@ -101,6 +101,8 @@ de route, appliqués par les policies RLS). Il compile le parc installé chez le
 - **Équipe** (responsable) : totaux par commercial et par mois, total agence, réaffectation
   d'un client ou d'un portefeuille entier.
 - Statut de suivi et note modifiables sur chaque contrat.
+- Coche **Résilié** sur un contrat (courrier de résiliation reçu, client parti) : il reste
+  dans le parc mais sort du planning et des totaux de contrats tournables.
 
 Règles de calcul (fonction `parc_calcul`, vue `parc_contrats_v`, recalculées chaque jour) :
 contrat tournable dès 7 trimestres réalisés (début + 21 mois), rotation normale à 8 ;
