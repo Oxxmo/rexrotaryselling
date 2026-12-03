@@ -1,5 +1,5 @@
 /* Rex Seller — service worker (mode hors-ligne) */
-const CACHE = "rexseller-v45";
+const CACHE = "rexseller-v46";
 const ASSETS = [
   "./",
   "./index.html",
