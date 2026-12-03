@@ -190,7 +190,7 @@ do $$
 begin
   assert public.parc_commercial_de('T1', '99001') = current_setting('parc.sarah')::uuid, 'code postal du secteur de Sarah';
   assert public.parc_commercial_de('T1', '99002') is null, 'code postal du secteur libre';
-  assert public.parc_commercial_de('T1', '75001') = current_setting('parc.teo')::uuid, 'hors découpage : commercial du code vendeur';
+  assert public.parc_commercial_de('T1', '99999') = current_setting('parc.teo')::uuid, 'hors découpage : commercial du code vendeur';
   assert public.parc_commercial_de('T1', null) = current_setting('parc.teo')::uuid, 'sans code postal : commercial du code vendeur';
   assert public.parc_commercial_de('T2', '99001') = current_setting('parc.scott')::uuid, 'code vendeur hors découpage : garde ses clients';
   raise notice 'Découpage : OK';
