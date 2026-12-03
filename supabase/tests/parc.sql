@@ -97,10 +97,21 @@ begin
   -- Statut et note modifiables sur sa ligne…
   update public.parc_contrats set statut = 'rdv_pris', note = 'test' where cle = 'TEST-SARAH';
   assert (select statut from public.parc_contrats where cle = 'TEST-SARAH') = 'rdv_pris', 'Sarah modifie son statut';
-  -- La coche « Résilié » suit les mêmes droits et se lit dans la vue.
+  -- Le motif de sortie du planning suit les mêmes droits et se lit dans la vue.
+  update public.parc_contrats set sortie = 'perdu' where cle = 'TEST-SARAH';
+  assert (select sortie from public.parc_contrats_v where cle = 'TEST-SARAH') = 'perdu', 'Sarah sort son contrat du planning';
+  assert (select resilie from public.parc_contrats_v where cle = 'TEST-SARAH'), 'contrat sorti : lu comme résilié par l''ancien écran';
+  update public.parc_contrats set sortie = null where cle = 'TEST-SARAH';
+  assert (select sortie from public.parc_contrats_v where cle = 'TEST-SARAH') is null, 'Sarah le remet dans le planning';
+  -- L'ancienne coche vaut sortie = 'resilie'.
   update public.parc_contrats set resilie = true where cle = 'TEST-SARAH';
-  assert (select resilie from public.parc_contrats_v where cle = 'TEST-SARAH'), 'Sarah coche Résilié';
+  assert (select sortie from public.parc_contrats_v where cle = 'TEST-SARAH') = 'resilie', 'ancienne coche lue comme résilié';
   update public.parc_contrats set resilie = false where cle = 'TEST-SARAH';
+  begin
+    update public.parc_contrats set sortie = 'autre' where cle = 'TEST-SARAH';
+    raise exception 'motif inconnu accepté';
+  exception when check_violation then null;
+  end;
   -- … pas sur celle d'un autre (ligne invisible : aucune ligne touchée).
   update public.parc_contrats set statut = 'tourne' where cle = 'TEST-TEO';
   get diagnostics n = row_count;
