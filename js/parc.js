@@ -19,6 +19,8 @@
   const STATUTS = [["a_traiter", "À traiter"], ["rdv_pris", "RDV pris"], ["propose", "Proposé"], ["tourne", "Tourné"], ["pas_interet", "Pas d'intérêt"]];
   // Un contrat tourné ou sans intérêt ne compte plus dans le potentiel à aller chercher.
   const HORS_POTENTIEL = ["tourne", "pas_interet"];
+  // Motifs de sortie du planning : le contrat reste dans le parc mais ne compte plus.
+  const SORTIES = [["resilie", "Résilié"], ["perdu", "Client perdu"], ["sans_suite", "Ne prolongera pas"]];
   const LIBRE = "libre";
   const PAR_PAGE = 30;
 
@@ -93,8 +95,9 @@
     for (let i = 0; i < 12; i++) { out.push(`${a}-${String(m).padStart(2, "0")}-01`); m++; if (m > 12) { m = 1; a++; } }
     return out;
   }
-  // Un contrat résilié (courrier reçu, client parti) sort du planning et des totaux.
-  function actif(l) { return !l.resilie; }
+  // Un contrat sorti (résilié, client perdu, ne prolongera pas) quitte le planning et les totaux.
+  function actif(l) { return !l.sortie; }
+  function libSortie(k) { return (SORTIES.find(x => x[0] === k) || [k, k])[1]; }
   function compte(l) { return actif(l) && !HORS_POTENTIEL.includes(l.statut); }
   function somme(liste, champ) { return liste.reduce((s, l) => s + (compte(l) && l[champ] != null ? Number(l[champ]) : 0), 0); }
   function nbEquip(liste) { return new Set(liste.flatMap(l => (l.equipements || []).map(e => e.matricule))).size; }
@@ -103,6 +106,7 @@
      Rendu — carte d'un contrat
      ============================================================ */
   function quand(l) {
+    if (l.sortie) return `<span class="parc-tag parc-tag--sortie">${esc(libSortie(l.sortie))}</span>`;
     if (l.categorie === "renouvellement") return `<span class="parc-tag parc-tag--rnv">Fin le ${jjmmaaaa(l.date_fin)}</span>`;
     if (l.categorie === "maintenant") return `<span class="parc-tag parc-tag--ok">Tournable depuis le ${jjmmaaaa(l.date_7t)}</span>`;
     return `<span class="parc-tag">Tournable le ${jjmmaaaa(l.date_7t)}</span>`;
@@ -110,7 +114,7 @@
   function carte(l, sansClient) {
     const eq = l.equipements || [];
     const tous = filtre.commercial === "tous" && estManager();
-    return `<article class="parc-ct parc-ct--${esc(l.statut)} ${l.resilie ? "parc-ct--resilie" : ""}" data-ct="${esc(l.id)}">
+    return `<article class="parc-ct parc-ct--${esc(l.statut)} ${l.sortie ? "parc-ct--resilie" : ""}" data-ct="${esc(l.id)}">
       <div class="parc-ct__head">
         <div class="parc-ct__qui">
           ${sansClient ? "" : `<b>${esc(l.client_nom)}</b>`}
@@ -130,7 +134,10 @@
           ${STATUTS.map(([k, lib]) => `<option value="${k}" ${l.statut === k ? "selected" : ""}>${lib}</option>`).join("")}
         </select>
         <input class="fdr-in" data-note="${esc(l.id)}" value="${esc(l.note)}" placeholder="Note" aria-label="Note">
-        <label class="parc-resilie" title="Client parti ou résiliation reçue : le contrat sort du planning"><input type="checkbox" data-resilie="${esc(l.id)}" ${l.resilie ? "checked" : ""}> Résilié</label>
+        <select class="fdr-in parc-sortie ${l.sortie ? "parc-sortie--on" : ""}" data-sortie="${esc(l.id)}" aria-label="Sortir du planning" title="Résilié, client perdu ou qui ne prolongera pas : le contrat sort du planning">
+          <option value="">Dans le planning</option>
+          ${SORTIES.map(([k, lib]) => `<option value="${k}" ${l.sortie === k ? "selected" : ""}>${lib}</option>`).join("")}
+        </select>
       </div>
       ${eq.length ? `<details class="parc-eq"><summary>${eq.length} équipement${eq.length > 1 ? "s" : ""}</summary>
         <ul>${eq.map(e => `<li><span>${esc(e.libelle)}</span><em>${esc(e.famille)} · n° ${esc(e.matricule)}${e.ville ? " · " + esc(e.ville) : ""}</em></li>`).join("")}</ul></details>` : ""}
@@ -156,7 +163,7 @@
   function vuePlanning() {
     const tout = filtrees();
     const L = tout.filter(actif);
-    const resilies = tout.filter(l => l.resilie).sort((a, b) => String(a.client_nom).localeCompare(String(b.client_nom)));
+    const resilies = tout.filter(l => l.sortie).sort((a, b) => String(a.client_nom).localeCompare(String(b.client_nom)));
     const mois = moisPlanning();
     const maintenant = L.filter(l => l.categorie === "maintenant").sort((a, b) => a.date_7t.localeCompare(b.date_7t));
     const periode = L.filter(l => l.categorie === "periode");
@@ -184,7 +191,7 @@
       ${section("maintenant", "Tournable dès maintenant", maintenant, "parc-sec--now")}
       ${parMois.map(x => section(x.m, libMois(x.m).replace(/^./, c => c.toUpperCase()), x.liste)).join("")}
       ${section("rnv", "Renouvellements : fin de durée dans la période", rnv, "parc-sec--rnv")}
-      ${resilies.length ? section("resilies", "Résiliés : sortis du planning", resilies, "parc-sec--resilie") : ""}`;
+      ${resilies.length ? section("resilies", "Sortis du planning : résiliés, perdus, sans suite", resilies, "parc-sec--resilie") : ""}`;
   }
 
   /* ============================================================
@@ -235,7 +242,7 @@
       <section class="fdr-bloc">
         <div class="fdr-bloc__h"><h3>Totaux par commercial</h3></div>
         <div class="parc-table"><table>
-          <thead><tr><th>Commercial</th><th>Clients</th><th>Équip.</th><th>Loyer machine</th><th>Loyer SAV</th><th>Tournables maintenant</th><th>Tournables sur 12 mois</th><th>Résiliés</th><th>Potentiel 12 mois</th></tr></thead>
+          <thead><tr><th>Commercial</th><th>Clients</th><th>Équip.</th><th>Loyer machine</th><th>Loyer SAV</th><th>Tournables maintenant</th><th>Tournables sur 12 mois</th><th>Sortis du planning</th><th>Potentiel 12 mois</th></tr></thead>
           <tbody>${rangs.map(r => `<tr class="${r.c.id === "total" ? "parc-total" : ""}">
             <th>${esc(r.c.nom)}</th>
             <td>${new Set(r.L.filter(l => l.client_code).map(l => l.client_code)).size}</td>
@@ -244,7 +251,7 @@
             <td>${eur(r.L.reduce((s, l) => s + Number(l.loyer_sav || 0), 0))}</td>
             <td>${r.L.filter(l => actif(l) && l.categorie === "maintenant").length}</td>
             <td>${r.L.filter(l => actif(l) && l.categorie === "periode").length}</td>
-            <td>${r.L.filter(l => l.resilie).length}</td>
+            <td>${r.L.filter(l => l.sortie).length}</td>
             <td><b>${eur(somme(r.L.filter(l => l.categorie === "periode" || l.categorie === "maintenant"), "potentiel"))}</b></td>
           </tr>`).join("")}</tbody></table></div>
       </section>
@@ -325,8 +332,8 @@
       if (await enregistrer(el.dataset.statut, { statut: el.value })) {
         const y = window.scrollY; dessiner(); window.scrollTo({ top: y });
       } else dessiner();
-    } else if (el.dataset.resilie) {
-      await enregistrer(el.dataset.resilie, { resilie: el.checked });
+    } else if (el.dataset.sortie) {
+      await enregistrer(el.dataset.sortie, { sortie: el.value || null, resilie: false });
       const y = window.scrollY; dessiner(); window.scrollTo({ top: y });
     } else if (el.dataset.note) {
       await enregistrer(el.dataset.note, { note: el.value.trim() || null });
