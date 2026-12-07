@@ -211,4 +211,18 @@ begin
   raise notice 'Découpage : OK';
 end $$;
 
+-- ------------------------------------------------------------
+-- 5) Téléphonie : toujours au commercial téléphonie
+-- ------------------------------------------------------------
+update public.parc_codes_rep set telephonie = false;
+insert into public.parc_codes_rep (code, commercial_id, libelle, telephonie)
+values ('T3', current_setting('parc.scott')::uuid, 'test téléphonie', true);
+do $$
+begin
+  assert public.parc_commercial_pour('T1', '99001', true) = current_setting('parc.scott')::uuid, 'téléphonie : commercial téléphonie, même dans le secteur de Sarah';
+  assert public.parc_commercial_pour('T1', '99002', true) = current_setting('parc.scott')::uuid, 'téléphonie : même en secteur libre';
+  assert public.parc_commercial_pour('T1', '99001', false) = current_setting('parc.sarah')::uuid, 'hors téléphonie : découpage habituel';
+  raise notice 'Téléphonie : OK';
+end $$;
+
 rollback;
