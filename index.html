@@ -12,8 +12,10 @@
   <!-- Manrope est hébergée localement : la typographie reste correcte hors ligne
        et l'application ne dépend d'aucun CDN externe. -->
   <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/styles.css?v=23" />
-  <link rel="stylesheet" href="css/commando.css?v=23" />
+  <link rel="stylesheet" href="css/styles.css?v=47" />
+  <link rel="stylesheet" href="css/commando.css?v=47" />
+  <link rel="stylesheet" href="css/fdr.css?v=47" />
+  <link rel="stylesheet" href="css/parc.css?v=47" />
 </head>
 <body class="booting">
 
@@ -91,6 +93,12 @@
           <span id="progressLabel" class="progress-ring__label">0%</span>
         </span>
 
+        <!-- Onglet Rex Commando : barre du haut, membres du commando uniquement -->
+        <button id="btnCommando" class="appbar__tab" title="Rex Commando" hidden>🎯 Commando</button>
+        <!-- Onglet Feuille de route : équipe de Poitiers uniquement (membres du commando) -->
+        <button id="btnFdr" class="appbar__tab" title="Feuille de route" hidden>🧭<span class="fdr-lbl-long"> Feuille de route</span></button>
+        <!-- Onglet Parc & rotations : équipe de Poitiers uniquement (membres du commando) -->
+        <button id="btnParc" class="appbar__tab" title="Parc &amp; rotations" hidden>🔄<span class="fdr-lbl-long"> Parc &amp; rotations</span></button>
         <button id="btnMenu" class="appbar__menu" aria-label="Menu">☰</button>
       </div>
     </div>
@@ -111,7 +119,6 @@
         </div>
         <div class="menu-panel__user-actions">
           <button id="btnPilotage" class="btn btn--sm" hidden>📊 Pilotage</button>
-          <button id="btnCommando" class="btn btn--sm" hidden>🎯 Commando</button>
           <button id="btnTicketNew" class="btn btn--sm">🐞 Signaler / Demande</button>
           <button id="btnTicketList" class="btn btn--sm" hidden>📥 Tickets reçus</button>
           <button id="btnAdmin" class="btn btn--sm" hidden>⚙︎ Administration</button>
@@ -152,13 +159,41 @@
   </main>
 
   <!-- Onglet Rex Commando (membres du commando uniquement ; vue plein écran) -->
-  <section id="commandoView" class="cmd" hidden>
+  <section id="commandoView" class="cmd cmd-ui" hidden>
     <div class="cmd__bar">
-      <button id="cmdBack" class="btn btn--sm">← Livret</button>
-      <div class="cmd__title">🎯 Rex Commando <small id="cmdSemaine"></small></div>
+      <button id="cmdBack" class="btn btn--ghost btn--sm">← Livret</button>
+      <div class="cmd__title">Commando <small id="cmdSemaine"></small></div>
       <nav id="cmdTabs" class="cmd__tabs" aria-label="Onglets du commando"></nav>
     </div>
     <div id="cmdBody" class="cmd__body"></div>
+  </section>
+
+  <!-- Onglet Feuille de route (équipe de Poitiers ; vue plein écran) -->
+  <section id="fdrView" class="fdr" hidden>
+    <div class="fdr__bar">
+      <button id="fdrBack" class="btn btn--sm">← Livret</button>
+      <div class="fdr__title">🧭 Feuille de route</div>
+      <label id="fdrWho" class="fdr__who" hidden>Commercial <select id="fdrWhoSel"></select></label>
+      <span id="fdrSave" class="fdr__save"></span>
+      <nav id="fdrTabs" class="fdr__tabs" aria-label="Onglets de la feuille de route"></nav>
+    </div>
+    <div id="fdrBody"></div>
+  </section>
+
+  <!-- Onglet Parc & rotations (équipe de Poitiers ; vue plein écran) -->
+  <section id="parcView" class="fdr parc" hidden>
+    <div class="fdr__bar">
+      <button id="parcBack" class="btn btn--sm">← Livret</button>
+      <div class="fdr__title">🔄 Parc &amp; rotations</div>
+      <label id="parcWho" class="fdr__who" hidden>Commercial <select id="parcWhoSel"></select></label>
+      <span id="parcSave" class="fdr__save"></span>
+      <nav id="parcTabs" class="fdr__tabs" aria-label="Onglets Parc et rotations"></nav>
+      <div class="parc__filtres">
+        <input id="parcRecherche" class="fdr-in" type="search" placeholder="Rechercher un client" aria-label="Rechercher un client">
+        <select id="parcFamille" class="fdr-in" aria-label="Famille"></select>
+      </div>
+    </div>
+    <div id="parcBody"></div>
   </section>
 
   <!-- Dock de navigation flottant : sections + Affaire + Synthèse -->
@@ -366,19 +401,25 @@
 
   <!-- Client Supabase (authentification + base de données), hébergé localement
        pour rester indépendant de tout CDN externe -->
-  <script src="js/vendor/supabase.js?v=23"></script>
-  <script src="js/config.js?v=23"></script>
-  <script src="js/data.js?v=23"></script>
-  <script src="js/offline.js?v=23"></script>
-  <script src="js/app.js?v=23"></script>
-  <script src="js/admin.js?v=23"></script>
-  <script src="js/tickets.js?v=23"></script>
-  <script src="js/pilotage.js?v=23"></script>
-  <script src="js/commando-core.js?v=23"></script>
-  <script src="js/commando-semaine.js?v=23"></script>
-  <script src="js/commando.js?v=23"></script>
-  <script src="js/commando-console.js?v=23"></script>
-  <script src="js/commando-dashboard.js?v=23"></script>
-  <script src="js/supa.js?v=23"></script>
+  <script src="js/vendor/supabase.js?v=47"></script>
+  <script src="js/config.js?v=47"></script>
+  <script src="js/data.js?v=47"></script>
+  <script src="js/offline.js?v=47"></script>
+  <script src="js/app.js?v=47"></script>
+  <script src="js/admin.js?v=47"></script>
+  <script src="js/tickets.js?v=47"></script>
+  <script src="js/pilotage.js?v=47"></script>
+  <script src="js/commando-icones.js?v=47"></script>
+  <script src="js/commando-core.js?v=47"></script>
+  <script src="js/commando-semaine.js?v=47"></script>
+  <script src="js/commando.js?v=47"></script>
+  <script src="js/commando-console.js?v=47"></script>
+  <script src="js/commando-dashboard.js?v=47"></script>
+  <script src="js/commando-ligue.js?v=47"></script>
+  <script src="js/commando-vote.js?v=47"></script>
+  <script src="js/commando-notifs.js?v=47"></script>
+  <script src="js/fdr.js?v=47"></script>
+  <script src="js/parc.js?v=47"></script>
+  <script src="js/supa.js?v=47"></script>
 </body>
 </html>

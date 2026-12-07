@@ -1,0 +1,113 @@
+/* ============================================================
+   Parc & rotations — styles de l'onglet (vue plein écran)
+   ------------------------------------------------------------
+   Reprend les briques de la feuille de route (.fdr-bloc, .fdr-in,
+   .fdr-kpi, .fdr-btn) ; pensé d'abord pour le téléphone.
+   ============================================================ */
+
+body.parc-mode .page,
+body.parc-mode .dock-wrap,
+body.parc-mode #rdvChip,
+body.parc-mode .progress-ring,
+body.parc-mode #saveStatus{display:none !important}
+body.parc-mode{padding-bottom:24px}
+body.parc-mode #btnParc{background:#fff;color:var(--rex);border-color:#fff}
+
+.parc{max-width:980px}
+.parc__filtres{display:flex;gap:8px;flex:1 0 100%;flex-wrap:wrap}
+.parc__filtres .fdr-in{flex:1 1 180px;min-width:0;background:#fff}
+
+.parc-kpis{margin-bottom:14px}
+.parc-kpis .fdr-kpi__v{font-size:1.2rem;white-space:nowrap}
+
+/* Calendrier : une tuile par mois, défilement horizontal sur téléphone */
+.parc-cal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(86px,1fr);gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.parc-cal__m{
+  display:flex;flex-direction:column;align-items:center;gap:3px;min-height:132px;
+  border:1px solid var(--line-2);border-radius:12px;background:#fff;padding:8px 4px;cursor:pointer;font:inherit;color:var(--ink);
+}
+.parc-cal__m:hover{background:var(--tile)}
+.parc-cal__m b{font-size:.72rem;font-weight:800;text-transform:capitalize;white-space:nowrap}
+.parc-cal__m span{font-size:1.15rem;font-weight:800;line-height:1}
+.parc-cal__m small{font-size:.64rem;font-weight:700;color:var(--muted);white-space:nowrap;margin-top:auto}
+.parc-cal__bar{flex:1;width:16px;min-height:34px;border-radius:6px;background:var(--tile);display:flex;align-items:flex-end;overflow:hidden}
+.parc-cal__bar i{display:block;width:100%;background:var(--rex);border-radius:6px 6px 0 0}
+.parc-cal__m--now{background:var(--rex-soft);border-color:#f3c6cf}
+.parc-cal__m--now span{color:var(--rex-dark);margin-top:auto}
+
+/* Sections repliables du planning */
+.parc-sec{padding:0;overflow:hidden}
+.parc-sec__h{
+  display:grid;grid-template-columns:1fr auto auto 18px;align-items:center;gap:10px;width:100%;
+  border:0;background:transparent;padding:14px 16px;font:inherit;color:var(--ink);cursor:pointer;text-align:left;
+}
+.parc-sec__t{font-weight:800;font-size:.98rem}
+.parc-sec__n{font-size:.76rem;font-weight:700;color:var(--muted);white-space:nowrap}
+.parc-sec__p{font-weight:800;color:var(--rex-dark);font-variant-numeric:tabular-nums;white-space:nowrap}
+.parc-sec__c{color:var(--muted)}
+.parc-sec--now{box-shadow:inset 4px 0 0 var(--rex),var(--shadow)}
+.parc-sec--rnv{box-shadow:inset 4px 0 0 #d97706,var(--shadow)}
+.parc-sec .parc-liste{padding:0 12px 12px}
+
+/* Carte d'un contrat */
+.parc-liste{display:flex;flex-direction:column;gap:10px}
+.parc-ct{border:1px solid var(--line-2);border-radius:14px;padding:11px 12px;background:#fff}
+.parc-ct--tourne,.parc-ct--pas_interet{opacity:.65;background:var(--tile)}
+.parc-ct--rdv_pris,.parc-ct--propose{border-color:#bfe5cb}
+.parc-ct__head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.parc-ct__qui{min-width:0;display:flex;flex-direction:column;gap:2px}
+.parc-ct__qui b{font-size:.98rem;font-weight:800;overflow-wrap:anywhere}
+.parc-ct__sous{font-size:.74rem;font-weight:700;color:var(--muted)}
+.parc-ct__pot{text-align:right;flex:0 0 auto;display:flex;flex-direction:column}
+.parc-ct__pot b{font-size:1.08rem;font-weight:800;color:var(--rex-dark);font-variant-numeric:tabular-nums;white-space:nowrap}
+.parc-ct__pot small{font-size:.66rem;font-weight:700;color:var(--muted)}
+.parc-ct__faits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin:9px 0 7px;font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums}
+.parc-ct__faits small{display:block;font-size:.66rem;font-weight:700;color:var(--muted-2)}
+.parc-ct__faits i{font-style:normal;font-weight:600;font-size:.7rem;color:var(--muted)}
+.parc-ct__quand{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.parc-ct__8{font-size:.72rem;font-weight:700;color:var(--muted)}
+.parc-tag{font-size:.74rem;font-weight:800;border-radius:999px;padding:4px 10px;background:var(--tile);color:var(--ink-soft);white-space:nowrap}
+.parc-tag--ok{background:var(--ok-bg);color:var(--ok-fg)}
+.parc-tag--rnv{background:#fef3c7;color:#92400e}
+.parc-ct__suivi{display:grid;grid-template-columns:150px 1fr auto;gap:6px;align-items:center}
+.parc-sortie{width:auto;min-width:150px}
+.parc-sortie--on{background:#fff;border-color:var(--rex);color:var(--rex-dark);font-weight:700}
+.parc-tag--sortie{background:var(--danger-bg);color:var(--danger)}
+.parc-ct--resilie{opacity:.6;background:var(--tile)}
+.parc-ct--resilie .parc-ct__qui b{text-decoration:line-through}
+.parc-sec--resilie{box-shadow:inset 4px 0 0 var(--muted),var(--shadow)}
+.parc-ct__suivi .fdr-in{padding:8px 10px}
+.parc-eq{margin-top:8px;font-size:.8rem}
+.parc-eq summary{cursor:pointer;font-weight:700;color:var(--ink-soft);padding:4px 0}
+.parc-eq ul{list-style:none;margin:4px 0 0;padding:0}
+.parc-eq li{padding:5px 0;border-top:1px solid var(--line-soft);display:flex;flex-direction:column}
+.parc-eq em{font-style:normal;font-size:.7rem;color:var(--muted);font-weight:700}
+
+/* Parc par client */
+.parc-client__h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.parc-client__h h3{font-size:1rem;font-weight:800;overflow-wrap:anywhere}
+.parc-reaff{display:flex;align-items:center;gap:6px;font-size:.72rem;font-weight:700;color:var(--muted-2)}
+.parc-reaff .fdr-in{width:auto;padding:6px 8px;font-size:14px}
+.parc-plus{width:100%;min-height:44px}
+
+/* Tableaux du responsable */
+.parc-table{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.parc-table table{border-collapse:collapse;width:100%;font-size:.8rem;font-variant-numeric:tabular-nums}
+.parc-table th,.parc-table td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line-soft)}
+.parc-table thead th{font-size:.68rem;color:var(--muted-2);font-weight:800;text-transform:capitalize}
+.parc-table th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+.parc-total th,.parc-total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0}
+
+@media (max-width:640px){
+  .parc__filtres .fdr-in{flex:1 1 100%}
+  .parc-ct__faits{grid-template-columns:1fr 1fr}
+  .parc-ct__suivi{grid-template-columns:1fr}
+  .parc-sec__h{grid-template-columns:1fr auto 18px;padding:13px}
+  .parc-sec__n{grid-column:1;grid-row:2}
+  .parc-sec__p{grid-row:1 / span 2;grid-column:2}
+  .parc-sec__c{grid-row:1 / span 2;grid-column:3}
+  .parc-kpis .fdr-kpi__v{font-size:1.1rem}
+}
+@media (max-width:560px){
+  #btnParc .fdr-lbl-long{display:none}
+}

@@ -280,8 +280,9 @@ rempli et ce calcul actualisé avant le premier appel réel (point d'arrêt du b
 ## 6. Front : l'onglet « Commando »
 
 - **Accès** : au démarrage, `supa.js` lit `commando_membres` pour l'utilisateur (zéro ligne pour
-  un non-membre). `RexDB.commando()` expose `{ membre, role }`. Un bouton « 🎯 Commando » apparaît
-  dans le panneau ☰ (et une pastille dans la barre rouge) uniquement pour les membres.
+  un non-membre). `RexDB.commando()` expose `{ membre, role }`. Un petit onglet « 🎯 Commando »
+  apparaît dans la barre du haut (à gauche du ☰) uniquement pour les membres ; rien n'est
+  affiché aux autres, ni dans le menu ☰ ni dans les « Nouveautés ».
 - **Une vue plein écran** (`<section id="commandoView">`) qui remplace le livret, avec un bouton
   « ← Livret » pour revenir. Sous-onglets :
   1. **Ma liste** (commerciaux et responsable) ;
@@ -396,3 +397,186 @@ en production si vous préférez), jamais directement en production sans votre a
    51 codes, même si l'API les renvoie (sièges hors Vienne). Confirmez-vous ?
 10. **Première semaine** : la semaine 2026-W44 commence demain. Visez-vous un démarrage avec
     l'étape 3 (listes classées depuis `thematiques_exemple.json`) avant la veille IA ?
+
+## Téléphones gratuits (OpenStreetMap + Base Adresse Nationale)
+
+Sirene ne fournit aucun téléphone. Plutôt que Google Places (1 000 appels gratuits par mois
+mais compte de facturation obligatoire), le commando utilise deux sources publiques gratuites :
+
+- **OpenStreetMap** (API Overpass) : une seule requête hebdomadaire sur toute la Vienne pour
+  les lieux portant un téléphone, mise en cache dans `commando_osm_lieux` (migration
+  `20261025121000`). Le serveur public refuse le User-Agent des Edge Functions Supabase :
+  la requête part de la base (pg_net, migration `20261025121100`) qui importe la réponse en
+  SQL. Job pg_cron `commando_osm_hebdo` le lundi à 2 h UTC, bouton « Mettre à jour » dans
+  Imports.
+- **Base Adresse Nationale** : géocodage inverse en masse pour attribuer un code postal aux
+  deux tiers des lieux qui n'en ont pas dans OSM.
+
+Le rapprochement (nom normalisé, similarité de mots, numéro de voie) se fait ensuite sans
+appel externe, par code postal, et ne remplit que les fiches sans téléphone saisi
+(`commando_contacts.source = 'osm'`, attribution affichée dans la fiche, « à confirmer au
+premier appel »). Depuis une fiche, « Chercher le téléphone » fait la même chose pour une
+seule entreprise.
+
+## Trames courtes et percutantes (prompt v5)
+
+Retour terrain : un commercial lit la trame pendant l'appel, un texte long l'embrouille et
+s'entend « lu ». Le prompt v5 impose un style oral et court : 3 **points clés** (6 mots au
+plus) affichés en tête de trame, accroche de 2 phrases, 2 questions, argument de 2 phrases,
+conclusion en 1 phrase avec deux créneaux, 4 objections de 25 mots au plus. Les arguments choc
+sont entre `**…**` et rendus en gras surligné (fiche d'appel, console, objections, « pourquoi
+maintenant »). Pour une thématique déjà rédigée, l'action « ✂️ Resserrer les trames »
+(`commando-veille`, type `resserrage`) réécrit les trames en un appel sans rien inventer.
+
+## Système de points (migration `20261102120000`)
+
+Chaque action du commando rapporte des points, cumulés sans limite dans un relevé
+(`commando_points`, une ligne par événement, référence unique par type, attribution idempotente
+rejouée à chaque résolution des jeux). Barème par défaut, modifiable dans Paramètres :
+appel 1 · RDV pris 10 (repris s'il est annulé) · RDV honoré validé par le responsable 25 ·
+premier RDV de l'heure 15 · pronostic tenu 10 · badge de la semaine 20 (Ouvreur, Marathonien,
+Sniper, Fidèle, attribués le lundi suivant). Le responsable peut ajuster à la main (bonus ou
+malus, motif obligatoire, visible par l'équipe). Les mini-jeux (fiches, pronostic, badges)
+restent en place : ils rapportent eux aussi des points. La ligue est classée par points de la
+semaine ; « Ma liste » affiche le solde de la semaine et le total ; le relevé est consultable
+dans la ligue. Le type `depense` est réservé à un usage futur des points.
+
+## Vote des sujets par l'équipe (migration `20261109120000`)
+
+Quand le responsable n'est pas avec l'équipe le lundi matin, il soumet au vote les sujets de la
+semaine (onglet Semaine, bloc « Vote de l'équipe ») : tous les sujets non écartés d'une semaine
+en brouillon (4 au moins), une heure de clôture (13 h 30 par défaut), un nombre de choix par
+commercial (3 par défaut) et un message facultatif. Un message prêt à coller dans Teams contient
+le lien direct vers l'onglet Vote. Chaque commercial vote depuis RexSeller (onglet « 🗳️ Vote »,
+signalé par une pastille « à voter » sur le bouton Commando et ouvert en premier), peut changer
+d'avis jusqu'à la clôture, laisser un mot au responsable, et voit les résultats une fois son
+vote enregistré. Le responsable suit la participation, le classement et les commentaires en
+direct. À la clôture (pg_cron `commando_vote_echeances` chaque minute, ou « Clore maintenant ») :
+les 3 sujets les plus votés sont retenus (égalité : ordre des propositions) et, si demandé, la
+semaine est publiée automatiquement au nom du responsable (`commando_publier_interne`). Sans
+aucun vote, rien n'est retenu. La publication manuelle est bloquée pendant un vote ouvert.
+Voter rapporte 3 points (barème « vote », une fois par semaine).
+
+
+## Fiches qui tournent et nouvelles sources (migrations `20261109140000` à `20261109150200`)
+
+Constat du 9 novembre : les commerciaux retombaient souvent sur les mêmes fiches. Trois causes : les sujets visaient les mêmes métiers trois semaines de suite (cabinets comptables et juridiques, agences immobilières), la liste suivait l'ordre alphabétique pour tout le monde, et les « à rappeler » ou « injoignables » revenaient mélangés aux fiches neuves.
+
+- **« Ma liste » en blocs** (`commando_ma_liste`, qui remplace `commando_liste` à l'écran ; l'ancienne fonction reste disponible avec les mêmes colonnes) :
+  - Mes rappels du jour : rappel daté arrivé à échéance depuis moins de 8 jours.
+  - À appeler : jamais appelées.
+  - À relancer : déjà appelées, délai écoulé.
+  - Appelées récemment : délai en cours.
+  - Passées.
+- **Ordre** à l'intérieur d'un bloc : couleur, puis priorité, puis une rotation quotidienne propre à chaque commercial (fini l'alphabet).
+  - La priorité tient compte d'un événement BODACC récent, d'une entreprise nouvelle, d'un numéro connu, de la taille et du chiffre d'affaires.
+- **Plancher** (paramètre `plancher_fiches_neuves`, 40 par défaut) : sous ce nombre de fiches neuves vertes ou orange, la liste du commercial est complétée par les meilleures fiches neuves non classées (badge « Complément »). La console de la semaine affiche le stock par commercial avant publication (`commando_stock_semaine`).
+- **Passer une fiche** (`commando_passer` / `commando_passer_annuler`) : hors cible, pas de numéro ou autre pendant 8 semaines (paramètre `delai_passer_semaines`) ; fermée ou doublon pendant 52 semaines.
+- **Numéro composé** : saisi au résultat d'appel, il est gardé sur la fiche pour toute l'équipe.
+- **Verrou** : une semaine publiée qui a déjà des appels ne peut plus changer ses sujets retenus (trigger `trg_commando_thematiques_verrou`).
+- **Veille (prompt v7)** : `commando_repartition_base` donne le nombre d'entreprises jamais appelées par code NAF et les métiers mis en vert les 3 dernières semaines ; la consigne « Varier les cibles » interdit de les remettre en vert sans stock suffisant.
+- **Annuaires publics gratuits** (`commando_sources_demander` le lundi à 2 h 30 UTC, `commando_sources_traiter` toutes les 5 minutes, bouton dans la console Imports) :
+  - Annuaire RGE de l'ADEME : téléphone et e-mail.
+  - FINESS (santé et médico-social) : téléphone.
+  - BODACC de la Vienne : changement de dirigeant, déménagement, rachat, capital, activité. Ces événements donnent le badge 📰 et une accroche suggérée.
+  - Un numéro déjà connu n'est jamais remplacé.
+  - Une entreprise en procédure collective (12 mois) ou dissoute (24 mois) n'est plus éligible.
+- **Chiffre d'affaires** : l'import hebdomadaire lit les finances publiées (table `commando_finances`).
+  - L'import se découpe en lots d'environ 95 s qui se relancent eux-mêmes, car une Edge Function est arrêtée au bout de 150 s.
+- **Base élargie aux 50 à 99 salariés** (tranche 21).
+- Premier passage (9 novembre) :
+  - Numéros : +190 RGE, +136 FINESS, soit 803 fiches éligibles avec numéro au lieu de 499.
+  - E-mails : +196.
+  - BODACC : 760 annonces concernent la base ; 181 entreprises sont retirées.
+
+## Audit d'usage et automatisation (migration `20261110120000`)
+
+Mesures avant l'audit, sur un téléphone de 390 px :
+- La trame d'appel commençait à 1 161 px du haut de la fiche, les boutons de résultat à 1 924 px (trois écrans plus bas).
+- Le numéro n'était pas cliquable.
+- « Ma liste » montrait 4 cartes de compteurs, le bloc des jeux, les confirmations de RDV et 6 filtres avant la première fiche.
+- Le responsable avait 11 onglets et une page « Semaine » de plus de 5 000 px.
+
+**Commerciaux**
+- **Mode Commando** : le bouton « ▶ Démarrer le commando » ouvre la première fiche à appeler, rappels du jour d'abord.
+  - Après chaque résultat enregistré, la fiche suivante s'ouvre toute seule.
+  - Une barre indique la fiche n/N, les appels, les RDV et les points de la session, avec « Suivante » et « Terminer ».
+- **Fiche « appel d'abord »** :
+  - Un bouton vert « 📞 Appeler » (lien `tel:`), ou de quoi trouver et coller le numéro.
+  - L'actualité BODACC, puis la trame (accroche à 385 px du haut).
+  - Les 4 résultats toujours visibles en bas de la fiche.
+  - Repliés : entreprise et coordonnées, raison de la couleur, historique, « Passer ».
+- **Points en direct** : `commando_mes_points` crédite les points tout de suite. Le gain s'affiche après chaque appel (« ⭐ +1 point », « +11 points »).
+- **Ma liste** : un en-tête d'action (bouton Démarrer, à appeler, RDV/objectif, points, appels). Jeux de l'heure et filtres repliés ; les jeux s'ouvrent seuls quand un pronostic attend.
+
+**Responsable**
+- **Frise de la semaine** en haut de l'onglet « Semaine » : Veille → Vote → Publication → Commando → Bilan.
+  - Chaque étape indique son état : fait, en cours, automatique, à faire ou alerte.
+  - Une seule phrase « 👉 Maintenant » donne la prochaine action.
+- **Pilote automatique du lundi** (paramètre `pilote`, interrupteur dans la frise ; activé le 10 novembre) :
+  - `commando_pilote_tick` tourne toutes les 10 minutes.
+  - À 7 h (heure de Paris), il lance la veille : une génération en attente, reprise par le cron `commando_veille_relance`.
+  - Quand la veille a fini, il ouvre le vote jusqu'à 13 h 30, avec retenue des 3 plus votés et publication automatiques.
+  - Il ne fait rien si une veille a déjà été lancée, si des sujets sont retenus à la main ou si la semaine est publiée. Chaque action est notée dans `commando_pilote_journal`.
+- **Veille et propositions compactées** : un bouton principal ; le reste (actions, historique, sources, concurrence, ciblage) est replié.
+- **Onglets** : Base, Secteurs, Membres, Imports et Paramètres sont regroupés sous « ⚙️ Réglages ». Le responsable passe de 11 à 7 onglets.
+
+## Notifications sur le téléphone (migration `20261111120000`)
+
+Même principe que Flash Live PO : Web Push, sans application à installer en dehors de RexSeller et sans service payant.
+
+**Messages envoyés** (jamais de nom de client)
+
+| Message | Qui le reçoit | Quand |
+|---|---|---|
+| 🎉 RDV pour Sarah ! (sujet, n-ième RDV du jour) | toute l'équipe sauf l'auteur | à chaque RDV, de 8 h à 20 h |
+| 🗳️ À vous de voter ! | commerciaux | à l'ouverture du vote |
+| ⏳ Plus que 30 minutes pour voter | commerciaux qui n'ont pas voté | 30 minutes avant la clôture |
+| 📞 Les listes de la semaine sont prêtes | toute l'équipe | à la publication |
+| ⏰ Commando dans 10 minutes | commerciaux | lundi 13 h 50, si la semaine est publiée |
+| 🔎 Veille terminée / ⚠️ Veille en erreur | responsable | à la fin de la veille |
+
+**Côté téléphone** (`js/commando-notifs.js`, `sw.js`)
+- Un encart « 🔔 Soyez prévenu en direct » dans « Ma liste » et dans le cockpit de la semaine.
+  - Le bouton « Activer » demande l'autorisation, abonne l'appareil et envoie une notification d'essai.
+  - Une fois activé, il reste une ligne discrète « Tester · Désactiver ».
+  - « Plus tard » masque l'encart 7 jours.
+- Sur iPhone, Safari n'autorise les notifications qu'une fois Rex Seller ajouté à l'écran d'accueil (iOS 16.4 et plus). L'encart donne les 3 étapes.
+- Un toucher sur la notification ouvre l'app sur le bon onglet (Ligue, Vote, Ma liste, Semaine).
+
+**Côté serveur**
+- `commando_push` : un abonnement par appareil.
+- `commando_notifications` : la file, avec l'état de chaque envoi.
+- Les déclencheurs ne bloquent jamais l'action d'origine : une erreur de notification est seulement journalisée.
+- Les messages restés en attente sont relancés jusqu'à 3 fois.
+
+## Refonte de l'interface et semaine en cours (v42)
+
+Retour de Scott : « un peu fouillis », « ça ressemble beaucoup à de l'IA ». Le système visuel est décrit dans `docs/commando/DESIGN.md` ; il s'appuie sur les jetons de Twenty (CRM open source), sur les outils d'appel du marché et sur les icônes Lucide.
+
+**La semaine en cours seulement**
+- Plus de liste de semaines dans Ma liste, Thématiques et Ligue : la semaine du commando, ou la dernière publiée avec une phrase qui annonce la suivante. Les rappels passent toujours d'une semaine à l'autre (la liste part du dernier appel de chaque entreprise).
+- Onglet Semaine :
+  - en préparation, il montre les propositions actives ; les écartées sont repliées ;
+  - une fois publiée, il ne garde que les 3 sujets retenus, en version compacte, et range le reste sous « Propositions non retenues » ; la veille, le vote clos et les nouvelles entreprises sont repliés ;
+  - « Semaines précédentes » liste les semaines passées (sujets, appels, RDV) ; une semaine s'ouvre en lecture seule, avec un bouton pour revenir à la semaine en cours.
+- L'onglet Vote n'apparaît que pendant le vote et le jour de sa clôture ; une pastille signale le vote à faire.
+
+**Aspect**
+- Les 250 émojis de l'interface sont remplacés par des icônes Lucide (`js/commando-icones.js`, 73 icônes, licence ISC).
+- Jetons de couleur, de texte et d'espacement propres au commando (`.cmd-ui`), sans dégradé ni ombre sur les blocs ; RexSeller n'est pas touché.
+- Ma liste : lignes d'entreprise avec barre de cible, activité, effectif, ville, numéro ; bandeau de chiffres d'un seul tenant.
+- Fiche : barre d'appel sombre pendant la session (fiche n sur N, appels, RDV, points, progression), bouton « Appeler » vert, trame lisible, 4 résultats en pied de fiche.
+- Ligue : classement en liste (points, appels, RDV, taux, badges) au lieu d'un tableau de 11 colonnes.
+- Semaine : frise horizontale sur ordinateur, verticale sur téléphone ; « Maintenant » en une phrase.
+
+## Nombre de sujets au choix et relance de la veille (migration `20261116120000`, v43)
+
+Lundi 16 novembre : la veille automatique de 7 h a échoué à la première étape (réponse du modèle tronquée) et le pilote ne l'a pas relancée. Les relances manuelles pour dépasser 5 sujets ont échoué de la même façon.
+
+- **Nombre de sujets au choix** : de 3 à 12 par veille (liste « Nombre de sujets » à côté du bouton). La recherche se fait par lots de 5 au plus, puis une rédaction par sujet ; comptez environ 2 minutes par sujet.
+- **Ajouter des sujets** : quand la semaine en a déjà, le bouton devient « Ajouter N sujets ». Les sujets déjà proposés cette semaine sont exclus de la recherche, et les nouveaux entrent dans le vote en cours.
+- **Réponse tronquée ou étape trop longue** : l'étape repart toute seule (2 nouveaux essais pour la recherche, 1 pour une rédaction), avec moins de recherches et une consigne de concision. La limite de sortie de la recherche passe de 12 000 à 20 000 jetons.
+- **Lot suivant en échec** : la veille se termine avec les sujets déjà rédigés au lieu de tout perdre.
+- **Pilote** : réglage « Sujets proposés » (6 par défaut). Une veille en erreur est relancée au passage suivant (toutes les 10 minutes, 3 essais au plus), noté « Veille relancée automatiquement » dans le journal.
+- **Limite hebdomadaire** : les générations en erreur ne comptent plus.

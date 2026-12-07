@@ -4,7 +4,7 @@
 // ============================================================
 import { assert, assertEquals, assertFalse } from "jsr:@std/assert@1";
 import {
-  extraireJson, validerSortie, collecterUrls, verifierSources, alertes, estimerCout, normaliserUrl, remplirPrompt, alleger,
+  extraireJson, validerSortie, collecterUrls, verifierSources, alertes, estimerCout, normaliserUrl, remplirPrompt, alleger, Resserrage, SortieMails,
 } from "./validation.ts";
 
 const ici = new URL(".", import.meta.url).pathname;
@@ -117,4 +117,73 @@ Deno.test("alléger retire les contenus chiffrés", () => {
   const a = alleger([{ type: "web_search_result", url: "u", encrypted_content: "zzz" }]) as any[];
   assertEquals(a[0].encrypted_content, undefined);
   assertEquals(a[0].url, "u");
+});
+
+// ---------- Étape « recherche » ----------
+import { validerPropositions } from "./validation.ts";
+
+Deno.test("validerPropositions : 5 propositions documentées acceptées, extra ignoré", () => {
+  const props = Array.from({ length: 6 }, (_, i) => ({
+    id: "p" + i, titre: ["Cybermois réseau", "Copieurs sécurisés", "Fibre standard", "GED devis", "Serveurs sauvegarde", "Formation bureautique"][i], faits: [{ fait: "un fait", url: "https://ex.fr/" + i, date: "2026-10-20" }],
+  }));
+  const v = validerPropositions({ propositions: props }, 5);
+  assert(v.ok);
+  if (v.ok) assertEquals(v.data.length, 5);
+});
+
+Deno.test("validerPropositions : refuse une proposition sans fait sourcé et les doublons d'id", () => {
+  const v = validerPropositions({ propositions: [
+    { id: "a", titre: "A", faits: [] },
+    { id: "a", titre: "B", faits: [{ fait: "x", url: "https://ex.fr" }] },
+    { id: "c", titre: "C", faits: [{ fait: "x", url: "https://ex.fr" }] },
+  ] }, 5);
+  assertFalse(v.ok);
+  if (!v.ok) assertEquals(v.erreurs.length, 2);
+});
+
+Deno.test("validerPropositions : régénération = 1 proposition suffit ; 2 sur 5 insuffisant", () => {
+  const ok = validerPropositions({ propositions: [{ id: "a", titre: "A", faits: [{ fait: "x", url: "https://ex.fr" }] }] }, 1);
+  assert(ok.ok);
+  const ko = validerPropositions({ propositions: [
+    { id: "a", titre: "A", faits: [{ fait: "x", url: "https://ex.fr" }] },
+    { id: "b", titre: "B", faits: [{ fait: "x", url: "https://ex.fr" }] },
+  ] }, 5);
+  assertFalse(ko.ok);
+});
+
+// ---------- Mémoire des thématiques et familles ----------
+import { tropProche } from "./validation.ts";
+
+Deno.test("tropProche : même sujet sous un autre titre détecté, sujets différents acceptés", () => {
+  assert(tropProche("Facture électronique : être prêt à recevoir les factures fournisseurs", "Facture électronique : recevoir les factures des fournisseurs"));
+  assertFalse(tropProche("Fin du cuivre dans la Vienne : anticiper le standard téléphonique", "Cybermois : un réseau de TPE mieux protégé"));
+});
+
+Deno.test("validerPropositions : famille exclue et titre déjà vu refusés", () => {
+  const props = [
+    { id: "a", titre: "Téléphonie : préparer la fin du cuivre", famille: "telephonie", faits: [{ fait: "x", url: "https://ex.fr" }] },
+    { id: "b", titre: "Cybermois : un réseau de TPE et PME mieux protégé", famille: "cyber", faits: [{ fait: "x", url: "https://ex.fr" }] },
+    { id: "c", titre: "GED : classer les devis", famille: "ged", faits: [{ fait: "x", url: "https://ex.fr" }] },
+  ];
+  const v = validerPropositions({ propositions: props }, 3, 3, { exclues: ["telephonie"], anciens: ["Cybermois : un réseau de TPE/PME mieux protégé en 30 minutes"] });
+  assertFalse(v.ok);
+  if (!v.ok) assertEquals(v.erreurs.length, 2);
+  const ok = validerPropositions({ propositions: props }, 3, 3, {});
+  assert(ok.ok);
+});
+
+Deno.test("resserrage : points_cles facultatifs, 5 au plus, objections validées", () => {
+  const ok = Resserrage.safeParse({ trames: { vert: { accroche: "a", questions_decouverte: ["q"], argument: "**clé**", conclusion: "c" }, orange: {}, rouge: {} }, objections: [{ objection: "o", reponse: "r" }] });
+  if (!ok.success) throw new Error(JSON.stringify(ok.error.issues));
+  if (ok.data.trames.vert.points_cles.length !== 0) throw new Error("points_cles doit valoir [] par défaut");
+  const trop = Resserrage.safeParse({ trames: { vert: { points_cles: ["1", "2", "3", "4", "5", "6"] }, orange: {}, rouge: {} } });
+  if (trop.success) throw new Error("6 points clés devraient être refusés");
+});
+
+Deno.test("mails de suivi : deux variantes obligatoires, champs manquants tolérés à vide", () => {
+  const ok = SortieMails.safeParse({ mails: { rdv: { objet: "RDV confirmé", corps: "Bonjour {dirigeant}," }, suite: { objet: "Suite à notre échange" } } });
+  if (!ok.success) throw new Error(JSON.stringify(ok.error.issues));
+  assertEquals(ok.data.mails.suite.corps, "");
+  const ko = SortieMails.safeParse({ mails: { rdv: { objet: "x", corps: "y" } } });
+  assertFalse(ko.success, "la variante suite manque");
 });

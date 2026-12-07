@@ -33,6 +33,9 @@ situées sous lui** dans l'organigramme (RRO → CA → RO → commercial).
 - **Console d'administration intégrée** (☰ → *Administration*, responsables uniquement) :
   créer / modifier / supprimer les comptes de son équipe et réinitialiser les mots de
   passe, sans toucher au SQL. Chaque responsable ne gère que son sous-arbre.
+- **Feuille de route** (bouton 🧭, équipe de Poitiers uniquement) : feuille prospective de la
+  semaine de chaque commercial — pistes persistantes, prévisions, RDV posés S+1/S+2/S+3,
+  engagements et besoins du manager. Éditable en ligne, utilisable sur téléphone.
 - **Système de tickets** (☰ → *Signaler / Demande*) : tout utilisateur peut créer une
   demande ou signaler un bug ; les tickets ne sont visibles que par leur auteur et par
   le **développeur dédié** (`profiles.is_dev = true`), qui les consulte via *Tickets reçus*
@@ -47,9 +50,21 @@ situées sous lui** dans l'organigramme (RRO → CA → RO → commercial).
 
 ## Rex Commando (agence de Poitiers)
 
-Onglet **☰ → 🎯 Commando**, visible uniquement par les membres listés dans
+Petit onglet **🎯 Commando** dans la barre du haut, visible uniquement par les membres listés dans
 `commando_membres` (la restriction est appliquée par les policies RLS, pas seulement par
 l'interface). Chaque lundi matin :
+
+**Jeux du commando** (onglet 🏆 Ligue, carte « Jeux de l'heure » dans Ma liste, réglables
+dans Paramètres) : récompenses en fiches d'entreprises du secteur libre, jamais en argent.
+- *Premier RDV de l'heure* : le premier RDV d'un créneau d'une heure rapporte 5 fiches
+  premium (dirigeant connu, effectif élevé), chaque RDV suivant 1 fiche. Un RDV annulé
+  reprend sa récompense.
+- *Pronostic* : dans les 20 premières minutes du créneau, chacun annonce 1 à 5 RDV ;
+  tenir son pronostic débloque une fiche mystère.
+- *Ligue* : classement en direct (rafraîchi toutes les 10 s, son facultatif) et badges
+  Ouvreur, Marathonien, Sniper, Fidèle. Le Fidèle a le plus de RDV honorés **validés par
+  le responsable** (bloc « RDV à valider » de l'onglet Semaine) sur les 4 semaines
+  précédentes ; il reçoit 10 fiches à la publication de la semaine.
 
 1. le responsable lance la **veille IA** (Edge Function `commando-veille`, API Claude avec
    recherche web) qui propose 5 thématiques d'actualité reliées aux offres Rex-Rotary,
@@ -73,6 +88,43 @@ des listes.
 - Migrations : [`supabase/migrations/`](supabase/migrations/) (`commando_*`)
 - Tests : [`supabase/tests/`](supabase/tests/) (SQL) et `supabase/functions/_shared/validation_test.ts` (Deno)
 - Fonctions serveur et secrets : [`supabase/functions/README.md`](supabase/functions/README.md)
+
+## Parc & rotations (agence de Poitiers)
+
+Bouton **🔄 Parc & rotations**, visible par l'équipe de Poitiers (mêmes droits que la feuille
+de route, appliqués par les policies RLS). Il compile le parc installé chez les clients
+(contrats, loyers, équipements) et en tire un planning sur douze mois des rotations possibles.
+
+- **Planning** : « Tournable dès maintenant », puis un mois par section, avec le potentiel HT ;
+  les fins de durée de la période sont signalées à part comme renouvellements.
+- **Parc** : contrats et équipements par client, recherche et filtre par famille.
+- **Équipe** (responsable) : totaux par commercial et par mois, total agence, réaffectation
+  d'un client ou d'un portefeuille entier.
+- Statut de suivi et note modifiables sur chaque contrat.
+- Sortie du planning sur un contrat, avec son motif (**Résilié**, **Client perdu**,
+  **Ne prolongera pas**) : il reste dans le parc mais sort du planning et des totaux de
+  contrats tournables. « Dans le planning » l'y remet.
+
+Règles de calcul (fonction `parc_calcul`, vue `parc_contrats_v`, recalculées chaque jour) :
+contrat tournable dès 7 trimestres réalisés (début + 21 mois), rotation normale à 8 ;
+potentiel = loyer machine trimestriel ÷ 0,058 − VR, avec VR = loyer × (durée en trimestres −
+max(8, trimestres réalisés)). Le loyer SAV est affiché mais n'entre pas dans le potentiel.
+
+**Import des exports** (rejouable ; les fichiers ne vont jamais dans le dépôt, qui est public) :
+
+1. dans l'éditeur SQL de Supabase : `select public.parc_import_jeton();` (jeton à usage
+   unique, valable 15 minutes) ;
+2. `python3 tools/parc_import.py MACHINES.xlsx LOYERS.xlsx --jeton <jeton>`
+   (sans `--jeton` : contrôle des totaux seul, rien n'est envoyé).
+
+Mise à jour sur clé stable (n° de contrat, n° de série) ; une ligne disparue de l'export est
+archivée, jamais supprimée ; statut, note et réaffectations manuelles sont conservés.
+
+Le commercial d'un client vient du **découpage des secteurs** : code postal du client →
+commercial (table `parc_secteurs`, vide = secteur libre). À défaut de code postal connu du
+découpage, ou pour un code vendeur marqué `hors_decoupage`, c'est la correspondance code
+vendeur → commercial de `parc_codes_rep` qui s'applique.
+Tests : `supabase/tests/parc.sql`.
 
 ## Mise en place de la base (à faire une seule fois)
 
@@ -142,8 +194,9 @@ js/data.js               Structure du livret + critères de l'affaire
 js/app.js                Logique (saisie, sauvegarde en base, synthèses)
 supabase/schema.sql      Schéma de la base + règles de visibilité hiérarchique
 supabase/functions/      Edge Functions : manage-users, commando-import, commando-veille
-supabase/migrations/     Migrations Rex Commando
-supabase/tests/          Tests SQL (accès, moteur de couleurs)
+supabase/migrations/     Migrations Rex Commando (commando_*), Feuille de route (fdr_*) et Parc & rotations (parc_*)
+tools/parc_import.py     Import des exports du parc (machines, loyers) dans Supabase
+supabase/tests/          Tests SQL (accès, moteur de couleurs, droits de la feuille de route)
 manifest.webmanifest     Manifeste PWA (installation)
 sw.js                    Service worker (cache de l'app ; données toujours en ligne)
 assets/icon.svg          Icône

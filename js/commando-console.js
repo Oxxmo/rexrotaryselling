@@ -15,6 +15,7 @@
   const sb = () => C().sb();
 
   const TRANCHES = { "02": "3 à 5", "03": "6 à 9", "11": "10 à 19", "12": "20 à 49", "21": "50 à 99" };
+  const FAMILLES = { impression: "Impression et copieurs", ged: "Gestion documentaire et dématérialisation", cyber: "Cybersécurité et réseau", telephonie: "Téléphonie", informatique: "Informatique (serveurs, sauvegarde, postes)" };
   const EXCLUSIONS = {
     ferme: "établissement fermé", diffusion_partielle: "diffusion partielle (non publiable)",
     effectif_non_renseigne: "effectif non renseigné", tranche_hors_perimetre: "tranche hors périmètre"
@@ -133,7 +134,7 @@
     $("#cpBody", el).innerHTML = rows.map(c => `<tr data-cp="${esc(c.code_postal)}">
       <td style="width:110px"><b>${esc(c.code_postal)}</b></td><td>${esc(c.ville)}</td>
       <td style="width:220px"><select data-f="secteur_code">${optionsSecteurs(c.secteur_code)}</select></td>
-      <td style="width:60px"><button class="btn btn--danger btn--sm" data-del title="Retirer de la liste">✕</button></td></tr>`).join("");
+      <td style="width:60px"><button class="btn btn--danger btn--sm" data-del title="Retirer de la liste" aria-label="Retirer de la liste">${C().ic("x")}</button></td></tr>`).join("");
     $$("#cpBody tr", el).forEach(tr => {
       $("select", tr).addEventListener("change", async (e) => {
         const { error } = await sb().from("commando_codes_postaux").update({ secteur_code: e.target.value }).eq("code_postal", tr.dataset.cp);
@@ -232,7 +233,7 @@
     const dejà = new Set(membres.map(m => m.user_id));
     const candidats = (window.RexDB.profiles() || []).filter(p => !dejà.has(p.id)).sort((a, b) => (a.full_name || "").localeCompare(b.full_name || ""));
     $("#membNew", el).innerHTML = `<option value="">— Choisir une personne —</option>` + candidats.map(p =>
-      `<option value="${p.id}">${esc(p.full_name || p.email)}${p.agence ? " · " + esc(p.agence) : ""}</option>`).join("");
+      `<option value="${p.id}">${esc(p.full_name || p.email)}${p.agence ? ", " + esc(p.agence) : ""}</option>`).join("");
   }
 
   /* ============================================================
@@ -245,12 +246,30 @@
         <p class="muted">Le job automatique tourne chaque dimanche soir. Vous pouvez aussi lancer un import à la main. Relancer un import ne crée jamais de doublon ; les établissements disparus sont archivés, jamais supprimés.</p>
         <div id="impMsg"></div>
         <div class="cmd-row">
-          <button id="impTest" class="btn btn--sm">🔎 Tester sur 86000 (sans écriture)</button>
+          <button id="impTest" class="btn btn--sm">${C().ic("search")}Tester sur 86000 (sans écriture)</button>
           <button id="imp86000" class="btn btn--sm">Importer 86000 seulement</button>
-          <button id="impFull" class="btn btn--primary btn--sm">⬇️ Lancer l'import complet (51 codes postaux)</button>
+          <button id="impFull" class="btn btn--primary btn--sm">${C().ic("refresh-cw")}Lancer l'import complet (tous les codes postaux)</button>
           <button id="impRefresh" class="btn btn--ghost btn--sm">↻ Actualiser</button>
         </div>
         <div id="impRapport" class="import-detail"></div>
+      </div>
+      <div class="cmd-card">
+        <h3>${C().ic("phone")}Téléphones (OpenStreetMap, gratuit)</h3>
+        <p class="muted">La base Sirene ne contient aucun numéro. On récupère une fois par semaine tous les lieux de la Vienne qui portent un téléphone dans OpenStreetMap (mise à jour automatique le lundi à 3 h, ou à la demande), puis on les rapproche de nos entreprises par nom et numéro de voie. Seules les fiches sans téléphone saisi sont remplies. Données © les contributeurs OpenStreetMap.</p>
+        <p id="telEtat" class="muted"></p>
+        <div class="cmd-row">
+          <button id="telMaj" class="btn btn--ghost btn--sm" title="Une requête vers OpenStreetMap (serveurs publics, parfois saturés)">↻ Mettre à jour les lieux OpenStreetMap</button>
+          <button id="telTest" class="btn btn--sm">${C().ic("search")}Rapprocher 86000</button>
+          <button id="telFull" class="btn btn--primary btn--sm">${C().ic("phone")}Rapprocher les 51 codes postaux</button>
+        </div>
+        <div id="telMsg"></div>
+      </div>
+      <div class="cmd-card">
+        <h3>${C().ic("inbox")}Annuaires publics (gratuits)</h3>
+        <p class="muted">Chaque lundi à 3 h 30, l'outil interroge trois sources officielles : l'annuaire RGE de l'ADEME et le fichier FINESS (numéros de téléphone d'artisans du bâtiment et d'établissements de santé), et le BODACC (changement de dirigeant, déménagement, rachat… et entreprises en redressement, en liquidation ou dissoutes, retirées des listes). Un numéro déjà connu n'est jamais remplacé.</p>
+        <div id="srcEtat" class="muted"></div>
+        <div class="cmd-row"><button id="srcMaj" class="btn btn--sm">↻ Mettre à jour maintenant</button><button id="srcRefresh" class="btn btn--ghost btn--sm">Actualiser</button></div>
+        <div id="srcMsg"></div>
       </div>
       <div class="cmd-card cmd-imports">
         <h3>Historique des imports</h3>
@@ -327,7 +346,7 @@
   function rapportHtml(imp) {
     const c = imp.compteurs || {}; const t = c.total || {};
     const card = (v, l) => `<div class="pilot-card"><div class="pilot-card__val">${v}</div><div class="pilot-card__lbl">${esc(l)}</div></div>`;
-    const excl = Object.entries(t.exclues || {}).map(([k, v]) => `${EXCLUSIONS[k] || k} : <b>${v}</b>`).join(" · ") || "aucune";
+    const excl = Object.entries(t.exclues || {}).map(([k, v]) => `${EXCLUSIONS[k] || k} : <b>${v}</b>`).join(", ") || "aucune";
     const sect = Object.entries(c.par_secteur || {}).map(([code, s]) =>
       `<tr><td><b>${esc(code)}</b></td><td class="num">${n(s.vues)}</td><td class="num">${n(s.importees)}</td><td class="num">${n(s.ajoutees)}</td><td class="num">${n(s.reactivees)}</td><td class="num">${n(s.mises_a_jour)}</td><td class="num">${n(s.archivees)}</td><td class="num">${n(s.clients)}</td><td class="num">${n(s.effectif_non_renseigne)}</td><td>${esc(Object.entries(s.exclues || {}).map(([k, v]) => `${EXCLUSIONS[k] || k} ${v}`).join(", "))}</td></tr>`).join("");
     const anomalies = (imp.anomalies || []).length
@@ -338,7 +357,96 @@
       <div class="tbl-scroll"><table class="grid"><thead><tr><th>Secteur</th><th class="num">Vus</th><th class="num">Retenus</th><th class="num">Ajoutés</th><th class="num">Réactivés</th><th class="num">Mis à jour</th><th class="num">Archivés</th><th class="num">Clients</th><th class="num">Eff. inconnu</th><th>Exclusions</th></tr></thead><tbody>${sect}</tbody></table></div>
       ${anomalies}${imp.erreur ? `<div class="cmd-err">${esc(imp.erreur)}</div>` : ""}`;
   }
+  async function etatTelephones(el) {
+    const p = $("#telEtat", el); if (!p) return;
+    try {
+      const { data } = await sb().from("commando_osm_lieux").select("maj_le").order("maj_le", { ascending: false }).limit(1);
+      if (!data || !data.length) { p.innerHTML = `Aucun lieu OpenStreetMap en mémoire pour le moment : cliquez sur « Mettre à jour » d'abord.`; return; }
+      const { count } = await sb().from("commando_osm_lieux").select("id", { count: "exact", head: true });
+      p.innerHTML = `${esc(String(count ?? "?"))} lieux avec téléphone en mémoire, mis à jour le ${esc(C().fmtDateTime(data[0].maj_le))}.`;
+    } catch (e) { p.textContent = ""; }
+  }
+  const SRC_NOM = { rge: "Annuaire RGE (ADEME)", finess: "FINESS", bodacc: "BODACC" };
+  const EV_NOM = { dirigeant: "nouveau dirigeant", demenagement: "déménagement", rachat: "rachat", etablissement: "nouvel établissement", capital: "capital", activite: "activité", procedure: "procédure collective", fermeture: "dissolution", autre: "autre" };
+  function resumeSource(q) {
+    const r = q.resultat || {};
+    if (!q.traite_le) return "en attente de réponse…";
+    if (r.erreur) return "erreur : " + r.erreur;
+    if (q.source === "bodacc") return `${n(r.annonces)} annonces lues, ${n(r.evenements_base)} concernent la base`;
+    return `${n(r.telephones_ajoutes)} numéro${n(r.telephones_ajoutes) > 1 ? "s" : ""} et ${n(r.emails_ajoutes)} e-mail${n(r.emails_ajoutes) > 1 ? "s" : ""} ajoutés (${n(r.siret_distincts)} établissements lus)`;
+  }
+  async function etatSources(el) {
+    const box = $("#srcEtat", el); if (!box) return;
+    let e;
+    try { e = await C().rpc("commando_sources_etat"); } catch (err) { box.textContent = ""; return; }
+    const tel = e.telephones || {};
+    const ev = Object.entries(e.evenements || {}).filter(([k]) => !["procedure", "fermeture", "autre"].includes(k));
+    box.innerHTML = `<p>Numéros connus : ${["osm", "rge", "finess", "manuel"].map(k => `${{ osm: "OpenStreetMap", rge: "RGE", finess: "FINESS", manuel: "saisis par l'équipe" }[k]} <b>${n(tel[k])}</b>`).join(", ")}</p>
+      <p>Actualités BODACC des 90 derniers jours : ${ev.length ? ev.map(([k, v]) => `${esc(EV_NOM[k] || k)} <b>${n(v)}</b>`).join(", ") : "aucune"}. Entreprises retirées des listes (procédure collective ou dissolution) : <b>${n(e.exclues)}</b></p>
+      ${(e.requetes || []).length ? `<ul>${e.requetes.slice(0, 3).map(q => `<li>${esc(SRC_NOM[q.source] || q.source)}, ${esc(C().fmtDateTime(q.demande_le))} : ${esc(resumeSource(q))}</li>`).join("")}</ul>` : ""}`;
+  }
+  async function majSources(el) {
+    const msg = $("#srcMsg", el), btn = $("#srcMaj", el);
+    btn.disabled = true;
+    try {
+      await C().rpc("commando_sources_lancer");
+      msg.innerHTML = `<p class="muted"><span class="cmd-spin"></span>Requêtes envoyées aux trois annuaires, résultats dans une à deux minutes…</p>`;
+      for (const attente of [20000, 40000, 60000]) {
+        await new Promise(r => setTimeout(r, attente));
+        await etatSources(el);
+      }
+      msg.innerHTML = "";
+    } catch (e) { msg.innerHTML = `<div class="cmd-err">${esc(C().erreur(e))}</div>`; }
+    btn.disabled = false;
+  }
+  async function majLieux(el) {
+    const msg = $("#telMsg", el), btn = $("#telMaj", el);
+    btn.disabled = true;
+    msg.innerHTML = `<p class="muted"><span class="cmd-spin"></span>Interrogation d'OpenStreetMap pour toute la Vienne (jusqu'à 2 minutes si les serveurs sont chargés)…</p>`;
+    try {
+      const r = await C().fn("commando-telephones", { rafraichir: true });
+      const x = r.rafraichi || {};
+      msg.innerHTML = `<div class="cmd-ok">${n(x.lieux)} lieux avec téléphone trouvés dans la Vienne, ${n(x.avec_code_postal)} avec un code postal (utilisables). Lancez maintenant le rapprochement.</div>`;
+    } catch (e) { msg.innerHTML = `<div class="cmd-err">${esc(C().erreur(e))}</div>`; }
+    btn.disabled = false;
+    etatTelephones(el);
+  }
+  async function chercherTelephones(el, codes) {
+    const msg = $("#telMsg", el);
+    // Rapprochement sans appel externe : par lots de 10 codes postaux ; la
+    // fonction rend ceux qu'elle n'a pas eu le temps de traiter (« non_traites »).
+    let restants = codes.slice();
+    let trouves = 0, lieux = 0, erreurs = [], lot = 0, tours = 0;
+    while (restants.length && tours < 20) {
+      tours++;
+      const cps = restants.splice(0, 10);
+      msg.innerHTML = `<p class="muted"><span class="cmd-spin"></span>Lot ${++lot} (${esc(cps.join(", "))})… ${trouves} téléphone${trouves > 1 ? "s" : ""} trouvé${trouves > 1 ? "s" : ""} pour le moment, ${restants.length} code${restants.length > 1 ? "s" : ""} postal${restants.length > 1 ? "aux" : ""} encore à faire.</p>`;
+      try {
+        const r = await C().fn("commando-telephones", { codes_postaux: cps });
+        trouves += Number(r.trouves || 0); lieux += Number(r.lieux_osm || 0);
+        Object.entries(r.par_code_postal || {}).forEach(([cp, v]) => { if (v.erreur) erreurs.push(cp + " : " + v.erreur); });
+        const nonTraites = (r.non_traites || []).filter(cp => cps.includes(cp));
+        if (nonTraites.length === cps.length) erreurs.push(cps.join(", ") + " : non traités, à relancer");
+        else restants = nonTraites.concat(restants);
+      } catch (e) { erreurs.push(cps.join(", ") + " : " + C().erreur(e)); if (/cache|mise à jour/i.test(C().erreur(e))) break; }
+    }
+    if (restants.length) erreurs.push(restants.join(", ") + " : non traités, à relancer");
+    msg.innerHTML = `<div class="cmd-ok">${trouves} téléphone${trouves > 1 ? "s" : ""} ajouté${trouves > 1 ? "s" : ""} (${lieux} lieux OpenStreetMap avec téléphone comparés sur ${codes.length} code${codes.length > 1 ? "s" : ""} postal${codes.length > 1 ? "aux" : ""}).${erreurs.length ? `<br>Erreurs : ${esc(erreurs.join(" · "))}` : ""}</div>`;
+  }
   async function showImports(el) {
+    if (!el.dataset.telWired) {
+      el.dataset.telWired = "1";
+      $("#telMaj", el).addEventListener("click", () => majLieux(el));
+      $("#srcMaj", el).addEventListener("click", () => majSources(el));
+      $("#srcRefresh", el).addEventListener("click", () => etatSources(el));
+      $("#telTest", el).addEventListener("click", () => chercherTelephones(el, ["86000"]));
+      $("#telFull", el).addEventListener("click", async () => {
+        const { data } = await sb().from("commando_codes_postaux").select("code_postal").order("code_postal");
+        chercherTelephones(el, (data || []).map(c => c.code_postal));
+      });
+    }
+    etatTelephones(el);
+    etatSources(el);
     const { data } = await sb().from("commando_imports").select("*").order("lance_le", { ascending: false }).limit(15);
     const list = data || [];
     const wrap = $("#impList", el);
@@ -350,7 +458,7 @@
       return `<div class="import-line" data-id="${i.id}">
         <span class="import-line__when">${esc(C().fmtDateTime(i.lance_le))}</span>
         ${badge}<span class="cmd-badge">${i.declencheur === "cron" ? "automatique" : "manuel"}</span>${i.dry_run ? `<span class="cmd-badge cmd-badge--warn">test</span>` : ""}
-        <span class="import-line__sum">${(i.codes_postaux || []).length} CP · vus ${n(t.vues)} · ajoutés ${n(t.ajoutees)} · archivés ${n(t.archivees)}${i.erreur ? " · " + esc(i.erreur) : ""}</span>
+        <span class="import-line__sum">${(i.codes_postaux || []).length} codes postaux, ${n(t.vues)} vus, ${n(t.ajoutees)} ajoutés, ${n(t.archivees)} archivés${i.erreur ? ". " + esc(i.erreur) : ""}</span>
         <button class="btn btn--ghost btn--sm" data-detail>Détail</button>
       </div><div class="import-detail" data-detail-for="${i.id}" hidden></div>`;
     }).join("");
@@ -382,17 +490,45 @@
         <label>Délai de rappel après un refus (semaines)<input type="number" name="delai_rappel_refus_semaines" min="1" max="52" /></label>
         <label>Délai de rappel après un injoignable (semaines)<input type="number" name="delai_rappel_injoignable_semaines" min="1" max="52" /></label>
         <label>Objectif de RDV par commercial et par semaine<input type="number" name="objectif_rdv_semaine" min="1" max="50" /></label>
+        <label>Minimum de fiches neuves par commercial (complément automatique)<input type="number" name="plancher_fiches_neuves" min="0" max="500" /></label>
+        <label>Une fiche « passée » disparaît pendant (semaines)<input type="number" name="delai_passer_semaines" min="1" max="52" /></label>
         <label>Seuil d'échantillon (appels) pour un taux fiable<input type="number" name="seuil_echantillon" min="5" max="500" /></label>
         <label>Secteur libre visible par<select name="secteur_libre_visible_par"><option value="responsable">le responsable seulement</option><option value="equipe">toute l'équipe</option></select></label>
         <label>Limite de générations IA par semaine<input type="number" name="limite_generations_semaine" min="1" max="50" /></label>
         <label>Modèle Claude<input type="text" name="modele" /></label>
         <label>Site public Rex-Rotary<input type="url" name="site_rex" /></label>
+        <div class="wide"><b>Familles de métiers pour la veille</b> <span class="muted">— « privilégier » : la majorité des propositions s'y rattachent ; « exclure » : aucune proposition.</span>
+          <div class="cmd-checks" id="famillesChamps">${Object.entries(FAMILLES).map(([k, v]) => `<label>${esc(v)} <select name="famille_${k}"><option value="neutre">neutre</option><option value="privilegier">privilégier</option><option value="exclure">exclure</option></select></label>`).join("")}</div></div>
+        <div class="wide"><b>Jeux du commando</b> <span class="muted">— récompenses en fiches du secteur libre, jamais en argent. Un RDV annulé reprend sa récompense.</span>
+          <div class="cmd-checks">
+            <label><input type="checkbox" name="jeu_premier_rdv" /> Premier RDV de l'heure (et 1 fiche par RDV suivant)</label>
+            <label><input type="checkbox" name="jeu_pronostic" /> Pronostic du créneau (fiche mystère)</label>
+            <label><input type="checkbox" name="jeu_ligue" /> Ligue et badges (le Fidèle reçoit ses fiches à la publication)</label>
+          </div></div>
+        <label>Fiches pour le premier RDV de l'heure<input type="number" name="jeu_fiches_premier_rdv" min="1" max="20" /></label>
+        <label>Fiches par RDV suivant<input type="number" name="jeu_fiches_rdv" min="0" max="5" /></label>
+        <label>Fiches du Fidèle (à la publication)<input type="number" name="jeu_fiches_fidele" min="0" max="30" /></label>
+        <label>Plafond de fiches par commercial et par semaine<input type="number" name="jeu_max_fiches_semaine" min="1" max="100" /></label>
+        <label>Fenêtre du Fidèle (semaines de RDV validés)<input type="number" name="jeu_semaines_fidele" min="1" max="12" /></label>
+        <label>Délai pour pronostiquer (minutes après le début du créneau)<input type="number" name="jeu_delai_pronostic_min" min="1" max="60" /></label>
+        <label>Heures des créneaux de jeu (heure de Paris, séparées par des virgules)<input type="text" name="jeu_heures" placeholder="14, 15, 16" /></label>
+        <label class="wide">Système de points
+          <div class="cmd-checks"><label><input type="checkbox" name="pts_actif" /> Points actifs (cumulés de semaine en semaine, classement de la ligue)</label></div>
+        </label>
+        <label>Points par appel passé<input type="number" name="pts_appel" min="0" max="100" /></label>
+        <label>Points par RDV pris (repris si annulé)<input type="number" name="pts_rdv" min="0" max="1000" /></label>
+        <label>Points par RDV honoré validé<input type="number" name="pts_rdv_honore" min="0" max="1000" /></label>
+        <label>Points pour le premier RDV de l'heure<input type="number" name="pts_premier_rdv" min="0" max="1000" /></label>
+        <label>Points par mail de suivi envoyé<input type="number" name="pts_mail" min="0" max="1000" /></label>
+        <label>Points pour le vote des sujets (une fois par semaine)<input type="number" name="pts_vote" min="0" max="1000" /></label>
+        <label>Points pour un pronostic tenu<input type="number" name="pts_pronostic" min="0" max="1000" /></label>
+        <label>Points par badge de la semaine<input type="number" name="pts_badge" min="0" max="1000" /></label>
         <label class="wide">Concurrents à surveiller (un par ligne)<textarea name="concurrents" rows="4"></textarea></label>
         <label class="wide">Consignes commerciales (injectées dans chaque veille)<textarea name="consignes" rows="6"></textarea></label>
         <label class="wide">Fiche Rex-Rotary validée (offres, services, offre d'entrée) <span id="ficheEtat" class="muted"></span><textarea name="fiche_rex" rows="10" placeholder="Rédigée par la veille au premier lancement, puis corrigée et validée ici."></textarea></label>
         <div class="wide cmd-row">
           <button type="submit" class="btn btn--primary">Enregistrer les paramètres</button>
-          <button type="button" id="ficheValider" class="btn">✔︎ Valider la fiche Rex telle qu'affichée</button>
+          <button type="button" id="ficheValider" class="btn">${C().ic("check")}Valider la fiche Rex telle qu'affichée</button>
         </div>
       </form>
     </div>`;
@@ -407,8 +543,18 @@
     f.inclure_effectif_inconnu.checked = !!p.inclure_effectif_inconnu;
     f.b_moins.value = (p.bornes_anciennete || {}).moins_3 ?? 3;
     f.b_plus.value = (p.bornes_anciennete || {}).plus_5 ?? 5;
-    ["delai_rappel_refus_semaines", "delai_rappel_injoignable_semaines", "objectif_rdv_semaine", "seuil_echantillon", "limite_generations_semaine", "modele", "site_rex", "secteur_libre_visible_par", "consignes"].forEach(k => { f[k].value = p[k] ?? ""; });
+    ["delai_rappel_refus_semaines", "delai_rappel_injoignable_semaines", "objectif_rdv_semaine", "plancher_fiches_neuves", "delai_passer_semaines", "seuil_echantillon", "limite_generations_semaine", "modele", "site_rex", "secteur_libre_visible_par", "consignes"].forEach(k => { f[k].value = p[k] ?? ""; });
     f.concurrents.value = (p.concurrents || []).join("\n");
+    Object.keys(FAMILLES).forEach(k => { f["famille_" + k].value = (p.familles || {})[k] || "neutre"; });
+    const jx = p.jeux || {};
+    f.jeu_premier_rdv.checked = jx.premier_rdv !== false; f.jeu_pronostic.checked = jx.pronostic !== false; f.jeu_ligue.checked = jx.ligue !== false;
+    f.jeu_fiches_premier_rdv.value = jx.fiches_premier_rdv ?? 5; f.jeu_fiches_rdv.value = jx.fiches_rdv ?? 1; f.jeu_fiches_fidele.value = jx.fiches_fidele ?? 10;
+    f.jeu_max_fiches_semaine.value = jx.max_fiches_semaine ?? 15; f.jeu_semaines_fidele.value = jx.semaines_fidele ?? 4; f.jeu_delai_pronostic_min.value = jx.delai_pronostic_min ?? 20;
+    f.jeu_heures.value = (Array.isArray(jx.heures) ? jx.heures : [14, 15, 16]).join(", ");
+    const px = jx.points || {};
+    f.pts_actif.checked = px.actif !== false;
+    f.pts_appel.value = px.appel ?? 1; f.pts_rdv.value = px.rdv ?? 10; f.pts_rdv_honore.value = px.rdv_honore ?? 25;
+    f.pts_premier_rdv.value = px.premier_rdv ?? 15; f.pts_pronostic.value = px.pronostic ?? 10; f.pts_badge.value = px.badge ?? 20; f.pts_mail.value = px.mail ?? 5; f.pts_vote.value = px.vote ?? 3;
     f.fiche_rex.value = p.fiche_rex || p.fiche_rex_brouillon || "";
     $("#ficheEtat", el).textContent = p.fiche_rex_validee_le ? `(validée le ${C().fmtDateTime(p.fiche_rex_validee_le)})` : (p.fiche_rex_brouillon ? "(brouillon de la veille, non validé)" : "(non renseignée)");
   }
@@ -421,12 +567,26 @@
       delai_rappel_refus_semaines: Number(f.delai_rappel_refus_semaines.value) || 8,
       delai_rappel_injoignable_semaines: Number(f.delai_rappel_injoignable_semaines.value) || 2,
       objectif_rdv_semaine: Number(f.objectif_rdv_semaine.value) || 5,
+      plancher_fiches_neuves: f.plancher_fiches_neuves.value === "" ? 40 : Math.max(0, Math.min(500, Number(f.plancher_fiches_neuves.value) || 0)),
+      delai_passer_semaines: Math.max(1, Math.min(52, Number(f.delai_passer_semaines.value) || 8)),
       seuil_echantillon: Number(f.seuil_echantillon.value) || 30,
       limite_generations_semaine: Number(f.limite_generations_semaine.value) || 5,
       modele: f.modele.value.trim() || "claude-sonnet-5-5",
       site_rex: f.site_rex.value.trim(),
       secteur_libre_visible_par: f.secteur_libre_visible_par.value,
       concurrents: f.concurrents.value.split(/\n/).map(s => s.trim()).filter(Boolean),
+      familles: Object.fromEntries(Object.keys(FAMILLES).map(k => [k, f["famille_" + k].value])),
+      jeux: {
+        premier_rdv: f.jeu_premier_rdv.checked, pronostic: f.jeu_pronostic.checked, ligue: f.jeu_ligue.checked,
+        fiches_premier_rdv: Number(f.jeu_fiches_premier_rdv.value) || 5, fiches_rdv: Number(f.jeu_fiches_rdv.value) || 0,
+        fiches_fidele: Number(f.jeu_fiches_fidele.value) || 0, max_fiches_semaine: Number(f.jeu_max_fiches_semaine.value) || 15,
+        semaines_fidele: Number(f.jeu_semaines_fidele.value) || 4, delai_pronostic_min: Number(f.jeu_delai_pronostic_min.value) || 20,
+        heures: f.jeu_heures.value.split(/[,\s;]+/).map(Number).filter(h => Number.isInteger(h) && h >= 0 && h <= 23),
+        points: {
+          actif: f.pts_actif.checked, appel: Number(f.pts_appel.value) || 0, rdv: Number(f.pts_rdv.value) || 0, rdv_honore: Number(f.pts_rdv_honore.value) || 0,
+          premier_rdv: Number(f.pts_premier_rdv.value) || 0, pronostic: Number(f.pts_pronostic.value) || 0, badge: Number(f.pts_badge.value) || 0, mail: Number(f.pts_mail.value) || 0, vote: Number(f.pts_vote.value) || 0,
+        },
+      },
       consignes: f.consignes.value,
       updated_by: C().me().id
     };
@@ -446,9 +606,9 @@
 
   /* ---------- Enregistrement des onglets (responsable) ---------- */
   const R = ["responsable"];
-  C().registerTab({ id: "base", label: "📚 Base", roles: R, render: renderBase, onShow: showBase });
-  C().registerTab({ id: "secteurs", label: "🗺️ Secteurs", roles: R, render: renderSecteurs, onShow: showSecteurs });
-  C().registerTab({ id: "membres", label: "👥 Membres", roles: R, render: renderMembres, onShow: showMembres });
-  C().registerTab({ id: "imports", label: "⬇️ Imports", roles: R, render: renderImports, onShow: showImports });
-  C().registerTab({ id: "parametres", label: "⚙️ Paramètres", roles: R, render: renderParametres, onShow: showParametres });
+  C().registerTab({ groupe: "reglages", id: "base", label: "Base", roles: R, render: renderBase, onShow: showBase });
+  C().registerTab({ groupe: "reglages", id: "secteurs", label: "Secteurs", roles: R, render: renderSecteurs, onShow: showSecteurs });
+  C().registerTab({ groupe: "reglages", id: "membres", label: "Membres", roles: R, render: renderMembres, onShow: showMembres });
+  C().registerTab({ groupe: "reglages", id: "imports", label: "Imports", roles: R, render: renderImports, onShow: showImports });
+  C().registerTab({ groupe: "reglages", id: "parametres", label: "Paramètres", roles: R, render: renderParametres, onShow: showParametres });
 })();
